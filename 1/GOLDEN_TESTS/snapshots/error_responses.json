@@ -1,0 +1,291 @@
+{
+  "description": "Expected error responses for Time Entries API",
+  "snapshots": [
+    {
+      "test_name": "create_time_entry_missing_hours",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "project_id": "1",
+            "spent_on": "2010-12-02",
+            "activity_id": "11"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "content_type": "application/json",
+        "body": {
+          "errors": [
+            "Hours cannot be blank"
+          ]
+        }
+      }
+    },
+    {
+      "test_name": "create_time_entry_invalid_hours",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "project_id": "1",
+            "spent_on": "2010-12-02",
+            "hours": "abc",
+            "activity_id": "11"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "content_type": "application/json",
+        "body": {
+          "errors": [
+            "Hours is not a number"
+          ]
+        }
+      }
+    },
+    {
+      "test_name": "create_time_entry_negative_hours",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "project_id": "1",
+            "spent_on": "2010-12-02",
+            "hours": "-5",
+            "activity_id": "11"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "content_type": "application/json",
+        "body": {
+          "errors": [
+            "Hours is invalid"
+          ]
+        }
+      }
+    },
+    {
+      "test_name": "create_time_entry_missing_project_and_issue",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "spent_on": "2010-12-02",
+            "hours": "3.5",
+            "activity_id": "11"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "content_type": "application/json",
+        "body": {
+          "errors": [
+            "Project cannot be blank"
+          ]
+        }
+      }
+    },
+    {
+      "test_name": "create_time_entry_invalid_issue",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "project_id": "1",
+            "issue_id": "5",
+            "spent_on": "2010-12-02",
+            "hours": "3.5",
+            "activity_id": "11"
+          }
+        },
+        "note": "Issue 5 belongs to a different project"
+      },
+      "response": {
+        "status": 422,
+        "content_type": "application/json",
+        "body": {
+          "errors": [
+            "Issue is invalid"
+          ]
+        }
+      }
+    },
+    {
+      "test_name": "create_time_entry_invalid_activity",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "project_id": "1",
+            "spent_on": "2010-12-02",
+            "hours": "3.5",
+            "activity_id": "999"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "content_type": "application/json",
+        "body": {
+          "errors": [
+            "Activity is not included in the list"
+          ]
+        }
+      }
+    },
+    {
+      "test_name": "create_time_entry_forbidden",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "project_id": "1",
+            "spent_on": "2010-12-02",
+            "hours": "3.5",
+            "activity_id": "11"
+          }
+        },
+        "precondition": "User does not have log_time permission"
+      },
+      "response": {
+        "status": 403,
+        "content_type": "application/json",
+        "body": null
+      }
+    },
+    {
+      "test_name": "update_time_entry_validation_error",
+      "request": {
+        "method": "PUT",
+        "path": "/time_entries/2.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "hours": "",
+            "comments": "API Update"
+          }
+        }
+      },
+      "response": {
+        "status": 422,
+        "content_type": "application/json",
+        "body": {
+          "errors": [
+            "Hours cannot be blank"
+          ]
+        }
+      }
+    },
+    {
+      "test_name": "update_time_entry_forbidden",
+      "request": {
+        "method": "PUT",
+        "path": "/time_entries/2.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "hours": "2.3",
+            "comments": "API Update"
+          }
+        },
+        "precondition": "User does not have edit_time_entries permission"
+      },
+      "response": {
+        "status": 403,
+        "content_type": "application/json",
+        "body": null
+      }
+    },
+    {
+      "test_name": "update_time_entry_invalid_user",
+      "request": {
+        "method": "PUT",
+        "path": "/time_entries/3.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "user_id": "3"
+          }
+        },
+        "precondition": "User does not have log_time_for_other_users permission"
+      },
+      "response": {
+        "status": 422,
+        "content_type": "application/json",
+        "body": {
+          "errors": [
+            "User is invalid"
+          ]
+        }
+      }
+    },
+    {
+      "test_name": "delete_time_entry_failure",
+      "request": {
+        "method": "DELETE",
+        "path": "/time_entries/2.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>"
+        },
+        "precondition": "Deletion is blocked (e.g., by callback)"
+      },
+      "response": {
+        "status": 422,
+        "content_type": "application/json",
+        "body": {
+          "errors": []
+        }
+      }
+    }
+  ]
+}

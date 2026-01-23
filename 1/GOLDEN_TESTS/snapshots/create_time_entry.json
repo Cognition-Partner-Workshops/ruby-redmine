@@ -1,0 +1,248 @@
+{
+  "description": "Expected responses for POST /time_entries.json endpoint",
+  "snapshots": [
+    {
+      "test_name": "create_time_entry_with_issue_id",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "issue_id": "1",
+            "spent_on": "2010-12-02",
+            "hours": "3.5",
+            "activity_id": "11"
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "content_type": "application/json",
+        "headers": {
+          "Location": "/time_entries/<ID>.json"
+        },
+        "body": {
+          "time_entry": {
+            "id": "<ID>",
+            "project": {
+              "id": "<ID>",
+              "name": "eCookbook"
+            },
+            "issue": {
+              "id": "<ID>"
+            },
+            "user": {
+              "id": "<ID>",
+              "name": "John Smith"
+            },
+            "activity": {
+              "id": "<ID>",
+              "name": "QA"
+            },
+            "hours": 3.5,
+            "comments": null,
+            "spent_on": "2010-12-02",
+            "created_on": "<TIMESTAMP>",
+            "updated_on": "<TIMESTAMP>",
+            "custom_fields": []
+          }
+        }
+      }
+    },
+    {
+      "test_name": "create_time_entry_with_project_id",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "project_id": "1",
+            "spent_on": "2010-12-02",
+            "hours": "3.5",
+            "activity_id": "11"
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "content_type": "application/json",
+        "headers": {
+          "Location": "/time_entries/<ID>.json"
+        },
+        "body": {
+          "time_entry": {
+            "id": "<ID>",
+            "project": {
+              "id": "<ID>",
+              "name": "eCookbook"
+            },
+            "issue": null,
+            "user": {
+              "id": "<ID>",
+              "name": "John Smith"
+            },
+            "activity": {
+              "id": "<ID>",
+              "name": "QA"
+            },
+            "hours": 3.5,
+            "comments": null,
+            "spent_on": "2010-12-02",
+            "created_on": "<TIMESTAMP>",
+            "updated_on": "<TIMESTAMP>",
+            "custom_fields": []
+          }
+        }
+      }
+    },
+    {
+      "test_name": "create_time_entry_with_custom_fields",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "issue_id": "1",
+            "spent_on": "2010-12-02",
+            "hours": "3.5",
+            "activity_id": "11",
+            "custom_fields": [
+              {
+                "id": "<CUSTOM_FIELD_ID>",
+                "value": "accepted"
+              }
+            ]
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "content_type": "application/json",
+        "body": {
+          "time_entry": {
+            "id": "<ID>",
+            "custom_fields": [
+              {
+                "id": "<ID>",
+                "name": "<CUSTOM_FIELD_NAME>",
+                "value": "accepted"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "test_name": "create_time_entry_for_other_user",
+      "request": {
+        "method": "POST",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "project_id": "1",
+            "spent_on": "2010-12-02",
+            "user_id": "3",
+            "hours": "3.5",
+            "activity_id": "11"
+          }
+        },
+        "precondition": "User has log_time_for_other_users permission"
+      },
+      "response": {
+        "status": 201,
+        "content_type": "application/json",
+        "body": {
+          "time_entry": {
+            "id": "<ID>",
+            "user": {
+              "id": "<ID>",
+              "name": "Dave Lopper"
+            }
+          }
+        },
+        "note": "author_id will be the API user, user_id will be the specified user"
+      }
+    },
+    {
+      "test_name": "create_time_entry_via_project_path",
+      "request": {
+        "method": "POST",
+        "path": "/projects/ecookbook/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "spent_on": "2010-12-02",
+            "hours": "3.5",
+            "activity_id": "11"
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "content_type": "application/json",
+        "body": {
+          "time_entry": {
+            "id": "<ID>",
+            "project": {
+              "id": "<ID>",
+              "name": "eCookbook"
+            }
+          }
+        }
+      }
+    },
+    {
+      "test_name": "create_time_entry_via_issue_path",
+      "request": {
+        "method": "POST",
+        "path": "/issues/1/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>",
+          "Content-Type": "application/json"
+        },
+        "body": {
+          "time_entry": {
+            "spent_on": "2010-12-02",
+            "hours": "3.5",
+            "activity_id": "11"
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "content_type": "application/json",
+        "body": {
+          "time_entry": {
+            "id": "<ID>",
+            "project": {
+              "id": "<ID>",
+              "name": "eCookbook"
+            },
+            "issue": {
+              "id": "<ID>"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
