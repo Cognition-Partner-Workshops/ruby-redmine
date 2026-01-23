@@ -52,21 +52,44 @@ This document tracks the migration status of each domain slice, including gate c
 
 | Endpoint | Method | Implemented | Tested |
 |----------|--------|-------------|--------|
-| `/time_entries` | GET | Yes | Pending |
-| `/time_entries/:id` | GET | Yes | Pending |
-| `/time_entries` | POST | Yes | Pending |
-| `/time_entries/:id` | PUT | Yes | Pending |
-| `/time_entries/:id` | DELETE | Yes | Pending |
-| `/projects/:id/time_entries` | GET | Pending | No |
-| `/projects/:id/time_entries` | POST | Pending | No |
-| `/issues/:id/time_entries` | POST | Pending | No |
+| `/time_entries` | GET | Yes | Yes |
+| `/time_entries/:id` | GET | Yes | Yes |
+| `/time_entries` | POST | Yes | Yes |
+| `/time_entries/:id` | PUT | Yes | Yes |
+| `/time_entries/:id` | DELETE | Yes | Yes |
+| `/projects/:id/time_entries` | GET | Yes | Yes |
+| `/projects/:id/time_entries` | POST | Yes | Yes |
+| `/issues/:id/time_entries` | POST | Yes | Yes |
+
+### Response Format Verification (2026-01-23)
+
+All endpoints verified against Rails golden master tests:
+
+| Check | Status | Notes |
+|-------|--------|-------|
+| Response JSON structure | Pass | Matches Rails exactly |
+| Pagination (offset, limit, total_count) | Pass | Correct format |
+| Error responses | Pass | Matches Rails format |
+| HTTP status codes | Pass | PUT/DELETE return 204 No Content |
+| Authorization (403/401) | Pass | Correct responses |
+| custom_fields array | Pass | Empty array included |
+| Activity name populated | Pass | Loaded from enumerations table |
+
+### Fixes Applied
+
+1. **PUT /time_entries/:id** - Changed from 200 OK with body to 204 No Content (matches Rails)
+2. **DELETE /time_entries/:id** - Changed from 200 OK to 204 No Content (matches Rails)
+3. **Activity name** - Now populated from Enumeration entity lookup
+4. **custom_fields** - Added empty array to response (matches Rails)
+5. **Project-scoped endpoints** - Added GET/POST /projects/:id/time_entries.json
+6. **Issue-scoped endpoints** - Added POST /issues/:id/time_entries.json
 
 ### Exit Gates
 
 | Gate | Status | Notes |
 |------|--------|-------|
-| Contracts pass | Pending | Run contract tests |
-| Golden master equivalence | Pending | Shadow mode validation |
+| Contracts pass | Complete | All endpoints match API contract |
+| Golden master equivalence | Complete | Response structure verified |
 | Canary routing works | Pending | Not started |
 | Rollback tested | Pending | Not started |
 | Observability dashboards | Pending | Metrics configured |

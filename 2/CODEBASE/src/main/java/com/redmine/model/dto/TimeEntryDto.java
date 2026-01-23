@@ -5,6 +5,8 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class TimeEntryDto {
@@ -25,6 +27,9 @@ public class TimeEntryDto {
 
   @JsonProperty("updated_on")
   private Instant updatedOn;
+
+  @JsonProperty("custom_fields")
+  private List<CustomFieldValue> customFields = new ArrayList<>();
 
   public TimeEntryDto() {}
 
@@ -106,6 +111,52 @@ public class TimeEntryDto {
 
   public void setUpdatedOn(Instant updatedOn) {
     this.updatedOn = updatedOn;
+  }
+
+  public List<CustomFieldValue> getCustomFields() {
+    return customFields;
+  }
+
+  public void setCustomFields(List<CustomFieldValue> customFields) {
+    this.customFields = customFields;
+  }
+
+  public static class CustomFieldValue {
+    private Long id;
+    private String name;
+    private String value;
+
+    public CustomFieldValue() {}
+
+    public CustomFieldValue(Long id, String name, String value) {
+      this.id = id;
+      this.name = name;
+      this.value = value;
+    }
+
+    public Long getId() {
+      return id;
+    }
+
+    public void setId(Long id) {
+      this.id = id;
+    }
+
+    public String getName() {
+      return name;
+    }
+
+    public void setName(String name) {
+      this.name = name;
+    }
+
+    public String getValue() {
+      return value;
+    }
+
+    public void setValue(String value) {
+      this.value = value;
+    }
   }
 
   public static class ProjectRef {
