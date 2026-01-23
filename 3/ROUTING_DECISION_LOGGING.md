@@ -500,3 +500,339 @@ Rails.logger.level = Logger::INFO  # Default for production
 # Enable debug logging for troubleshooting
 Rails.logger.level = Logger::DEBUG if ENV['DEBUG_INTEGRATION'] == 'true'
 ```
+
+## Shadow Mode Operations
+
+Shadow mode enables validation of Spring Boot responses against Rails without affecting production traffic. All requests are handled by Rails, with asynchronous mirroring to Spring Boot for comparison.
+
+### Shadow Mode Flow
+
+```
+Client Request
+    │
+    ▼
+┌─────────────────────────────────────┐
+│  TimeEntryFacade                    │
+│  - Execute Rails request (primary)  │
+│  - Measure Rails response time      │
+└─────────────────────────────────────┘
+    │
+    ├──────────────────────────────────┐
+    │                                  │ (async)
+    ▼                                  ▼
+Response to Client          ┌─────────────────────────────────────┐
+                            │  Shadow Comparison Thread           │
+                            │  - Execute Spring Boot request      │
+                            │  - Compare responses                │
+                            │  - Record metrics                   │
+                            │  - Log differences                  │
+                            └─────────────────────────────────────┘
+```
+
+### Shadow Mode Log Events
+
+#### shadow_mode_comparison_recorded
+
+Logged after each shadow mode comparison completes.
+
+```json
+{
+  "event": "shadow_mode_comparison_recorded",
+  "match": true,
+  "difference_count": 0,
+  "current_mismatch_rate": 0.0023,
+  "threshold_exceeded": false,
+  "correlation_id": "550e8400-e29b-41d4-a716-446655440000",
+  "timestamp": "2026-01-23T10:30:00.200Z"
+}
+```
+
+#### mismatch_rate_threshold_exceeded
+
+Logged when the mismatch rate exceeds the configured threshold (default: 1%).
+
+```json
+{
+  "event": "mismatch_rate_threshold_exceeded",
+  "feature_name": "time_entries",
+  "correlation_id": "550e8400-e29b-41d4-a716-446655440000",
+  "current_rate": 0.0156,
+  "threshold": 0.01,
+  "timestamp": "2026-01-23T10:30:00.200Z"
+}
+```
+
+#### shadow_mode_error_recorded
+
+Logged when an error occurs during shadow mode execution.
+
+```json
+{
+  "event": "shadow_mode_error_recorded",
+  "error_class": "Integration::SpringBootClient::TimeoutError",
+  "error_message": "Request to Spring Boot timed out",
+  "total_errors": 5,
+  "correlation_id": "550e8400-e29b-41d4-a716-446655440000",
+  "timestamp": "2026-01-23T10:30:05.124Z"
+}
+```
+
+### Shadow Mode Metrics API
+
+The shadow mode metrics are available via the admin API:
+
+```
+GET /admin/shadow_mode_metrics.json
+```
+
+Response:
+```json
+{
+  "shadow_mode": {
+    "metrics": {
+      "total_comparisons": 15420,
+      "matches": 15350,
+      "mismatches": 70,
+      "errors": 12,
+      "mismatch_rate": 0.0045,
+      "current_hour_mismatch_rate": 0.0032,
+      "mismatch_rate_threshold": 0.01,
+      "threshold_exceeded": false,
+      "mismatch_types": {
+        "value_mismatch": 45,
+        "missing_in_spring": 15,
+        "type_mismatch": 10
+      },
+      "response_times": {
+        "rails": { "p50": 12.5, "p90": 25.3, "p95": 32.1, "p99": 45.8, "avg": 15.2 },
+        "spring": { "p50": 8.2, "p90": 18.5, "p95": 24.3, "p99": 38.2, "avg": 10.8 },
+        "sample_size": 1000
+      },
+      "uptime_seconds": 86400
+    },
+    "status": "healthy",
+    "recommendation": "Ready for canary rollout at 5%"
+  }
+}
+```
+
+### Shadow Mode Queries
+
+#### Mismatch Rate Over Time
+
+```sql
+SELECT 
+  DATE_TRUNC('hour', timestamp) as hour,
+  COUNT(*) FILTER (WHERE event = 'response_mismatch') as mismatches,
+  COUNT(*) FILTER (WHERE event IN ('response_match', 'response_mismatch')) as total,
+  ROUND(
+    COUNT(*) FILTER (WHERE event = 'response_mismatch') * 100.0 /
+    NULLIF(COUNT(*) FILTER (WHERE event IN ('response_match', 'response_mismatch')), 0),
+    4
+  ) as mismatch_rate_percent
+FROM logs
+WHERE timestamp > NOW() - INTERVAL '24 hours'
+  AND event IN ('response_match', 'response_mismatch')
+GROUP BY hour
+ORDER BY hour;
+```
+
+#### Response Time Comparison
+
+```sql
+SELECT 
+  'rails' as target,
+  PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY rails_duration_ms) as p50,
+  PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY rails_duration_ms) as p95
+FROM shadow_mode_metrics
+WHERE timestamp > NOW() - INTERVAL '1 hour'
+UNION ALL
+SELECT 
+  'spring' as target,
+  PERCENTILE_CONT(0.50) WITHIN GROUP (ORDER BY spring_duration_ms) as p50,
+  PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY spring_duration_ms) as p95
+FROM shadow_mode_metrics
+WHERE timestamp > NOW() - INTERVAL '1 hour';
+```
+
+## Canary Rollout Configuration
+
+### Environment Variables
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `ENABLE_SPRING_BOOT_INTEGRATION` | `false` | Master switch for integration |
+| `SHADOW_MODE_ENABLED` | `false` | Enable shadow mode for validation |
+| `CANARY_ROLLOUT_PERCENTAGE` | `0` | Percentage of traffic to route to Spring Boot |
+| `RESPONSE_COMPARISON_ENABLED` | `false` | Enable response comparison in shadow mode |
+| `SPRING_BOOT_URL` | `http://localhost:8080` | Spring Boot service URL |
+| `SPRING_BOOT_TIMEOUT` | `5` | Request timeout in seconds |
+| `SPRING_BOOT_OPEN_TIMEOUT` | `2` | Connection timeout in seconds |
+
+### Enabling Shadow Mode
+
+```bash
+export ENABLE_SPRING_BOOT_INTEGRATION=true
+export SHADOW_MODE_ENABLED=true
+export RESPONSE_COMPARISON_ENABLED=true
+```
+
+### Enabling 5% Canary Rollout
+
+```bash
+export ENABLE_SPRING_BOOT_INTEGRATION=true
+export SHADOW_MODE_ENABLED=false
+export CANARY_ROLLOUT_PERCENTAGE=5
+```
+
+### Programmatic Configuration
+
+```ruby
+# Enable shadow mode
+FeatureFlagService.instance.set_flag(:routing_time_entries, {
+  enabled: true,
+  strategy: :shadow_mode
+})
+FeatureFlagService.instance.set_flag(:spring_boot_shadow_mode, { enabled: true })
+FeatureFlagService.instance.set_flag(:spring_boot_response_comparison, { enabled: true })
+
+# Enable 5% canary rollout
+FeatureFlagService.instance.set_flag(:routing_time_entries, {
+  enabled: true,
+  strategy: :percentage_rollout,
+  rollout_percentage: 5
+})
+```
+
+## Rollback Procedures
+
+### Immediate Rollback (Emergency)
+
+Use this procedure when you need to immediately stop all Spring Boot traffic due to critical issues.
+
+**Option 1: Environment Variable (Requires Restart)**
+
+```bash
+export ENABLE_SPRING_BOOT_INTEGRATION=false
+# Restart application
+```
+
+**Option 2: API Call (No Restart Required)**
+
+```bash
+curl -X PUT "https://your-app.com/admin/feature_flags/routing_time_entries.json" \
+  -H "Content-Type: application/json" \
+  -H "X-Redmine-API-Key: YOUR_ADMIN_API_KEY" \
+  -d '{"enabled": false, "strategy": "rails_only"}'
+```
+
+**Option 3: Rails Console**
+
+```ruby
+FeatureFlagService.instance.set_flag(:routing_time_entries, {
+  enabled: false,
+  strategy: :rails_only
+})
+```
+
+**Option 4: Reset All Flags**
+
+```ruby
+FeatureFlagService.instance.reset_to_defaults!
+```
+
+### Gradual Rollback
+
+Use this procedure when you want to reduce traffic gradually while monitoring.
+
+```ruby
+# Step 1: Reduce from current percentage to 10%
+FeatureFlagService.instance.set_flag(:routing_time_entries, {
+  enabled: true,
+  strategy: :percentage_rollout,
+  rollout_percentage: 10
+})
+
+# Monitor for 15 minutes
+
+# Step 2: Reduce to 5%
+FeatureFlagService.instance.set_flag(:routing_time_entries, {
+  enabled: true,
+  strategy: :percentage_rollout,
+  rollout_percentage: 5
+})
+
+# Monitor for 15 minutes
+
+# Step 3: Switch to shadow mode (no production impact)
+FeatureFlagService.instance.set_flag(:routing_time_entries, {
+  enabled: true,
+  strategy: :shadow_mode
+})
+
+# Step 4: Disable completely if needed
+FeatureFlagService.instance.set_flag(:routing_time_entries, {
+  enabled: false
+})
+```
+
+### Circuit Breaker Recovery
+
+If the circuit breaker is open due to Spring Boot failures:
+
+**Check Status:**
+```bash
+curl "https://your-app.com/admin/circuit_breaker_status.json" \
+  -H "X-Redmine-API-Key: YOUR_ADMIN_API_KEY"
+```
+
+**Manual Reset:**
+```bash
+curl -X POST "https://your-app.com/admin/reset_circuit_breaker.json" \
+  -H "X-Redmine-API-Key: YOUR_ADMIN_API_KEY"
+```
+
+**Rails Console:**
+```ruby
+SpringBootClient.instance.instance_variable_get(:@circuit_breaker).reset!
+```
+
+### Rollback Checklist
+
+Before rolling back, verify:
+
+1. [ ] Identify the issue (check logs for `response_mismatch`, `facade_fallback_triggered`, `circuit_breaker_state_change`)
+2. [ ] Determine rollback scope (full rollback vs. percentage reduction)
+3. [ ] Execute rollback command
+4. [ ] Verify routing decisions show `route_to_rails` in logs
+5. [ ] Monitor error rates return to baseline
+6. [ ] Document incident for post-mortem
+
+### Post-Rollback Actions
+
+1. **Investigate Root Cause**
+   - Review `response_mismatch` logs for patterns
+   - Check Spring Boot application logs
+   - Compare response payloads
+
+2. **Reset Shadow Mode Metrics**
+   ```ruby
+   ShadowModeMetrics.instance.reset!
+   ```
+
+3. **Re-enable Shadow Mode for Validation**
+   ```ruby
+   FeatureFlagService.instance.set_flag(:routing_time_entries, {
+     enabled: true,
+     strategy: :shadow_mode
+   })
+   ```
+
+4. **Monitor for 24-48 Hours**
+   - Target: < 1% mismatch rate
+   - Review all mismatch types
+   - Fix identified issues
+
+5. **Resume Canary Rollout**
+   - Start at lower percentage than before
+   - Increase gradually with monitoring

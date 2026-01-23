@@ -4,8 +4,14 @@ module Integration
   module AdminControllerConcern
     extend ActiveSupport::Concern
 
+    ADMIN_ACTIONS = [
+      :integration_status, :feature_flags, :update_feature_flag,
+      :circuit_breaker_status, :reset_circuit_breaker,
+      :shadow_mode_metrics, :reset_shadow_mode_metrics
+    ].freeze
+
     included do
-      before_action :require_admin, only: [:integration_status, :feature_flags, :update_feature_flag, :circuit_breaker_status, :reset_circuit_breaker]
+      before_action :require_admin, only: ADMIN_ACTIONS
     end
 
     def integration_status
@@ -84,6 +90,51 @@ module Integration
           redirect_to action: :integration_status
         end
         format.json { render json: { success: true } }
+      end
+    end
+
+    def shadow_mode_metrics
+      metrics = ShadowModeMetrics.instance.stats
+
+      respond_to do |format|
+        format.html
+        format.json do
+          render json: {
+            shadow_mode: {
+              metrics: metrics,
+              status: metrics[:threshold_exceeded] ? 'warning' : 'healthy',
+              recommendation: shadow_mode_recommendation(metrics)
+            }
+          }
+        end
+      end
+    end
+
+    def reset_shadow_mode_metrics
+      ShadowModeMetrics.instance.reset!
+
+      respond_to do |format|
+        format.html do
+          flash[:notice] = 'Shadow mode metrics reset successfully'
+          redirect_to action: :shadow_mode_metrics
+        end
+        format.json { render json: { success: true } }
+      end
+    end
+
+    private
+
+    def shadow_mode_recommendation(metrics)
+      if metrics[:total_comparisons] < 100
+        'Insufficient data - continue shadow mode testing'
+      elsif metrics[:threshold_exceeded]
+        'Mismatch rate exceeds threshold - investigate differences before canary rollout'
+      elsif metrics[:mismatch_rate] < 0.001
+        'Ready for canary rollout at 5%'
+      elsif metrics[:mismatch_rate] < 0.01
+        'Consider investigating remaining mismatches before canary rollout'
+      else
+        'Continue shadow mode testing - mismatch rate too high'
       end
     end
   end

@@ -8,6 +8,7 @@ module Integration
       @routing_service = RoutingDecisionService.instance
       @spring_client = SpringBootClient.instance
       @feature_flags = FeatureFlagService.instance
+      @shadow_metrics = ShadowModeMetrics.instance
     end
 
     def list(user:, project: nil, params: {})
@@ -158,28 +159,79 @@ module Integration
     end
 
     def execute_shadow_mode(decision, &)
+      rails_start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
       rails_result = yield(:rails)
+      rails_duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - rails_start_time) * 1000).round(2)
 
       if @feature_flags.enabled?(:spring_boot_shadow_mode)
-        Thread.new do
-          spring_result = yield(:spring)
-          compare_responses(rails_result, spring_result, decision) if @feature_flags.enabled?(:spring_boot_response_comparison)
-        rescue StandardError => e
-          log_shadow_mode_error(decision, e)
-        end
+        execute_shadow_comparison(decision, rails_result, rails_duration_ms, &)
       end
 
       rails_result
     end
 
-    def compare_responses(rails_result, spring_result, decision)
-      differences = ResponseComparator.compare(rails_result, spring_result)
+    def execute_shadow_comparison(decision, rails_result, rails_duration_ms, &)
+      Thread.new do
+        spring_start_time = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        spring_result = yield(:spring)
+        spring_duration_ms = ((Process.clock_gettime(Process::CLOCK_MONOTONIC) - spring_start_time) * 1000).round(2)
 
-      if differences.any?
-        log_response_mismatch(decision, differences)
-      else
-        log_response_match(decision)
+        if @feature_flags.enabled?(:spring_boot_response_comparison)
+          compare_and_record_responses(
+            rails_result: rails_result,
+            spring_result: spring_result,
+            rails_duration_ms: rails_duration_ms,
+            spring_duration_ms: spring_duration_ms,
+            decision: decision
+          )
+        end
+      rescue StandardError => e
+        handle_shadow_mode_error(decision, e)
       end
+    end
+
+    def compare_and_record_responses(rails_result:, spring_result:, rails_duration_ms:, spring_duration_ms:, decision:)
+      differences = ResponseComparator.compare(rails_result, spring_result)
+      match = differences.empty?
+
+      @shadow_metrics.record_comparison(
+        match: match,
+        rails_duration_ms: rails_duration_ms,
+        spring_duration_ms: spring_duration_ms,
+        differences: differences,
+        correlation_id: decision.correlation_id
+      )
+
+      if match
+        log_response_match(decision)
+      else
+        log_response_mismatch(decision, differences)
+        check_mismatch_threshold_alert(decision)
+      end
+    end
+
+    def handle_shadow_mode_error(decision, error)
+      @shadow_metrics.record_shadow_error(
+        error_class: error.class.name,
+        error_message: error.message,
+        correlation_id: decision.correlation_id
+      )
+      log_shadow_mode_error(decision, error)
+    end
+
+    def check_mismatch_threshold_alert(decision)
+      return unless @shadow_metrics.mismatch_rate_exceeds_threshold?
+
+      Rails.logger.warn(
+        JSON.generate(
+          event: 'mismatch_rate_threshold_exceeded',
+          feature_name: decision.feature_name,
+          correlation_id: decision.correlation_id,
+          current_rate: @shadow_metrics.current_hour_mismatch_rate.round(4),
+          threshold: ShadowModeMetrics::MISMATCH_RATE_THRESHOLD,
+          timestamp: Time.current.iso8601(3)
+        )
+      )
     end
 
     def spring_list_time_entries(params, user, correlation_id)

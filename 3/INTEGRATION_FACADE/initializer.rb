@@ -21,6 +21,7 @@ module Integration
       require integration_path.join('feature_flag_service')
       require integration_path.join('routing_decision_service')
       require integration_path.join('response_comparator')
+      require integration_path.join('shadow_mode_metrics')
       require integration_path.join('time_entry_facade')
       require integration_path.join('correlation_id_middleware')
       require integration_path.join('integration_logger')
