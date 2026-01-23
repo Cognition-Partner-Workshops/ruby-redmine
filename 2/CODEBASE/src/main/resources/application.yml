@@ -88,6 +88,10 @@ redmine:
   api:
     default-limit: 25
     max-limit: 100
+  attachments:
+    storage-path: ${ATTACHMENT_STORAGE_PATH:files}
+    max-size-bytes: ${ATTACHMENT_MAX_SIZE:5242880}
+    base-url: ${ATTACHMENT_BASE_URL:}
   feature-flags:
     time-tracking-enabled: true
     routing-to-spring: false
