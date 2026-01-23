@@ -2,6 +2,7 @@ package com.redmine.config;
 
 import com.redmine.security.ApiKeyAuthenticationFilter;
 import com.redmine.security.RedmineAuthenticationProvider;
+import com.redmine.security.SessionTokenAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -21,12 +22,15 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 public class SecurityConfig {
 
   private final ApiKeyAuthenticationFilter apiKeyAuthenticationFilter;
+  private final SessionTokenAuthenticationFilter sessionTokenAuthenticationFilter;
   private final RedmineAuthenticationProvider redmineAuthenticationProvider;
 
   public SecurityConfig(
       ApiKeyAuthenticationFilter apiKeyAuthenticationFilter,
+      SessionTokenAuthenticationFilter sessionTokenAuthenticationFilter,
       RedmineAuthenticationProvider redmineAuthenticationProvider) {
     this.apiKeyAuthenticationFilter = apiKeyAuthenticationFilter;
+    this.sessionTokenAuthenticationFilter = sessionTokenAuthenticationFilter;
     this.redmineAuthenticationProvider = redmineAuthenticationProvider;
   }
 
@@ -49,7 +53,9 @@ public class SecurityConfig {
                     .anyRequest()
                     .authenticated())
         .authenticationProvider(redmineAuthenticationProvider)
-        .addFilterBefore(apiKeyAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+        .addFilterBefore(
+            sessionTokenAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+        .addFilterBefore(apiKeyAuthenticationFilter, SessionTokenAuthenticationFilter.class)
         .httpBasic(basic -> basic.realmName("Redmine API"));
 
     return http.build();

@@ -8,9 +8,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -19,9 +16,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
-  private static final Logger log = LoggerFactory.getLogger(ApiKeyAuthenticationFilter.class);
-
   private final UserRepository userRepository;
+  private final AuthenticationService authenticationService;
 
   @Value("${redmine.auth.api-key-header:X-Redmine-API-Key}")
   private String apiKeyHeader;
@@ -29,8 +25,10 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
   @Value("${redmine.auth.api-key-param:key}")
   private String apiKeyParam;
 
-  public ApiKeyAuthenticationFilter(UserRepository userRepository) {
+  public ApiKeyAuthenticationFilter(
+      UserRepository userRepository, AuthenticationService authenticationService) {
     this.userRepository = userRepository;
+    this.authenticationService = authenticationService;
   }
 
   @Override
@@ -51,16 +49,17 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
 
       if (userOpt.isPresent()) {
         User user = userOpt.get();
-        if (user.isActive()) {
+        AuthenticationResult result =
+            authenticationService.authenticateWithApiKey(
+                user, getCorrelationId(request), request.getRemoteAddr());
+
+        if (result.isSuccess()) {
           RedmineAuthentication authentication = new RedmineAuthentication(user);
           SecurityContextHolder.getContext().setAuthentication(authentication);
-          MDC.put("userId", String.valueOf(user.getId()));
-          log.debug("Authenticated user {} via API key", user.getLogin());
-        } else {
-          log.warn("API key authentication failed: user {} is not active", user.getLogin());
         }
       } else {
-        log.warn("API key authentication failed: invalid API key");
+        authenticationService.logAuthenticationFailure(
+            "api_key", null, "Invalid API key", getCorrelationId(request), request.getRemoteAddr());
       }
     }
 
@@ -73,5 +72,13 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
       apiKey = request.getParameter(apiKeyParam);
     }
     return apiKey;
+  }
+
+  private String getCorrelationId(HttpServletRequest request) {
+    String correlationId = request.getHeader("X-Correlation-ID");
+    if (correlationId == null || correlationId.isBlank()) {
+      correlationId = request.getHeader("X-Request-ID");
+    }
+    return correlationId;
   }
 }
