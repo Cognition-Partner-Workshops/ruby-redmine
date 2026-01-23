@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.Lob;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.io.ByteArrayInputStream;
@@ -48,7 +49,7 @@ public class WikiContentVersion {
   @JoinColumn(name = "author_id", insertable = false, updatable = false)
   private User author;
 
-  @Column(columnDefinition = "BLOB")
+  @Column(columnDefinition = "VARBINARY(10485760)")
   private byte[] data;
 
   @Column(length = 6)
