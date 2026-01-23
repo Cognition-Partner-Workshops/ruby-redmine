@@ -105,7 +105,7 @@ public class TimeEntryController {
 
   @PutMapping({"/{id}.json", "/{id}"})
   @Timed(value = "time_entries.update", description = "Update time entry")
-  public ResponseEntity<TimeEntryResponse> update(
+  public ResponseEntity<Void> update(
       @PathVariable Long id,
       @Valid @RequestBody Map<String, TimeEntryRequest> body,
       @AuthenticationPrincipal User user) {
@@ -117,8 +117,8 @@ public class TimeEntryController {
 
     log.debug("Updating time entry: id={}", id);
 
-    TimeEntry entry = timeEntryService.update(id, request, user);
-    return ResponseEntity.ok(new TimeEntryResponse(timeEntryService.toDto(entry)));
+    timeEntryService.update(id, request, user);
+    return ResponseEntity.noContent().build();
   }
 
   @DeleteMapping({"/{id}.json", "/{id}"})
@@ -128,6 +128,6 @@ public class TimeEntryController {
     log.debug("Deleting time entry: id={}", id);
 
     timeEntryService.delete(id, user);
-    return ResponseEntity.ok().build();
+    return ResponseEntity.noContent().build();
   }
 }

@@ -6,9 +6,13 @@ import com.redmine.exception.ResourceNotFoundException;
 import com.redmine.exception.ValidationException;
 import com.redmine.model.dto.TimeEntryDto;
 import com.redmine.model.dto.TimeEntryRequest;
+import com.redmine.model.entity.Enumeration;
+import com.redmine.model.entity.Issue;
 import com.redmine.model.entity.Project;
 import com.redmine.model.entity.TimeEntry;
 import com.redmine.model.entity.User;
+import com.redmine.repository.EnumerationRepository;
+import com.redmine.repository.IssueRepository;
 import com.redmine.repository.ProjectRepository;
 import com.redmine.repository.TimeEntryRepository;
 import com.redmine.security.AuthorizationService;
@@ -35,6 +39,8 @@ public class TimeEntryService {
 
   private final TimeEntryRepository timeEntryRepository;
   private final ProjectRepository projectRepository;
+  private final EnumerationRepository enumerationRepository;
+  private final IssueRepository issueRepository;
   private final AuthorizationService authorizationService;
   private final ApplicationEventPublisher eventPublisher;
 
@@ -47,10 +53,14 @@ public class TimeEntryService {
   public TimeEntryService(
       TimeEntryRepository timeEntryRepository,
       ProjectRepository projectRepository,
+      EnumerationRepository enumerationRepository,
+      IssueRepository issueRepository,
       AuthorizationService authorizationService,
       ApplicationEventPublisher eventPublisher) {
     this.timeEntryRepository = timeEntryRepository;
     this.projectRepository = projectRepository;
+    this.enumerationRepository = enumerationRepository;
+    this.issueRepository = issueRepository;
     this.authorizationService = authorizationService;
     this.eventPublisher = eventPublisher;
   }
@@ -266,7 +276,9 @@ public class TimeEntryService {
       dto.setProject(
           new TimeEntryDto.ProjectRef(entry.getProject().getId(), entry.getProject().getName()));
     } else if (entry.getProjectId() != null) {
-      dto.setProject(new TimeEntryDto.ProjectRef(entry.getProjectId(), null));
+      Project project = projectRepository.findById(entry.getProjectId()).orElse(null);
+      String projectName = project != null ? project.getName() : null;
+      dto.setProject(new TimeEntryDto.ProjectRef(entry.getProjectId(), projectName));
     }
 
     if (entry.getIssueId() != null) {
@@ -280,7 +292,10 @@ public class TimeEntryService {
     }
 
     if (entry.getActivityId() != null) {
-      dto.setActivity(new TimeEntryDto.ActivityRef(entry.getActivityId(), null));
+      Enumeration activity =
+          enumerationRepository.findTimeEntryActivityById(entry.getActivityId()).orElse(null);
+      String activityName = activity != null ? activity.getName() : null;
+      dto.setActivity(new TimeEntryDto.ActivityRef(entry.getActivityId(), activityName));
     }
 
     return dto;
@@ -301,5 +316,44 @@ public class TimeEntryService {
         dto.getId(),
         correlationId);
     eventPublisher.publishEvent(event);
+  }
+
+  @Transactional
+  public TimeEntry createForProject(Long projectId, TimeEntryRequest request, User user) {
+    if (request.getProjectId() == null) {
+      request.setProjectId(projectId);
+    }
+    return create(request, user);
+  }
+
+  @Transactional
+  public TimeEntry createForIssue(Long issueId, TimeEntryRequest request, User user) {
+    Issue issue =
+        issueRepository
+            .findById(issueId)
+            .orElseThrow(() -> new ResourceNotFoundException("Issue", issueId));
+
+    if (request.getIssueId() == null) {
+      request.setIssueId(issueId);
+    }
+    if (request.getProjectId() == null) {
+      request.setProjectId(issue.getProjectId());
+    }
+    return create(request, user);
+  }
+
+  @Transactional(readOnly = true)
+  public Page<TimeEntry> findByProjectId(
+      Long projectId,
+      User user,
+      Long userId,
+      Long issueId,
+      Long activityId,
+      LocalDate fromDate,
+      LocalDate toDate,
+      int offset,
+      int limit) {
+    return findWithFilters(
+        user, projectId, userId, issueId, activityId, fromDate, toDate, offset, limit);
   }
 }
