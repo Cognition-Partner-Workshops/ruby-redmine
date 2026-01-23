@@ -29,4 +29,16 @@ public interface MemberRepository extends JpaRepository<Member, Long> {
   List<Member> findByUserId(@Param("userId") Long userId);
 
   List<Member> findByProjectId(Long projectId);
+
+  @Query(
+      """
+        SELECT m FROM Member m
+        LEFT JOIN FETCH m.roles
+        LEFT JOIN FETCH m.user
+        WHERE m.projectId = :projectId
+        ORDER BY m.id
+        """)
+  List<Member> findByProjectIdWithRoles(@Param("projectId") Long projectId);
+
+  long countByProjectId(Long projectId);
 }
