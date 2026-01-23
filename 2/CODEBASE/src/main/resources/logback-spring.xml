@@ -9,8 +9,18 @@
             <includeMdcKeyName>correlationId</includeMdcKeyName>
             <includeMdcKeyName>userId</includeMdcKeyName>
             <includeMdcKeyName>requestPath</includeMdcKeyName>
+            <includeMdcKeyName>requestMethod</includeMdcKeyName>
+            <includeMdcKeyName>responseStatus</includeMdcKeyName>
+            <includeMdcKeyName>durationMs</includeMdcKeyName>
+            <includeMdcKeyName>action</includeMdcKeyName>
+            <includeMdcKeyName>entityType</includeMdcKeyName>
+            <includeMdcKeyName>entityId</includeMdcKeyName>
             <customFields>{"application":"${appName}"}</customFields>
             <timeZone>UTC</timeZone>
+            <fieldNames>
+                <timestamp>timestamp</timestamp>
+                <version>[ignore]</version>
+            </fieldNames>
         </encoder>
     </appender>
 
@@ -34,8 +44,18 @@
             <includeMdcKeyName>correlationId</includeMdcKeyName>
             <includeMdcKeyName>userId</includeMdcKeyName>
             <includeMdcKeyName>requestPath</includeMdcKeyName>
+            <includeMdcKeyName>requestMethod</includeMdcKeyName>
+            <includeMdcKeyName>responseStatus</includeMdcKeyName>
+            <includeMdcKeyName>durationMs</includeMdcKeyName>
+            <includeMdcKeyName>action</includeMdcKeyName>
+            <includeMdcKeyName>entityType</includeMdcKeyName>
+            <includeMdcKeyName>entityId</includeMdcKeyName>
             <customFields>{"application":"${appName}"}</customFields>
             <timeZone>UTC</timeZone>
+            <fieldNames>
+                <timestamp>timestamp</timestamp>
+                <version>[ignore]</version>
+            </fieldNames>
         </encoder>
     </appender>
 
