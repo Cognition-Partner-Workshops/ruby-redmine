@@ -3,11 +3,9 @@ package com.redmine.security;
 import com.redmine.model.entity.User;
 import com.redmine.repository.UserRepository;
 import java.util.Collections;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.slf4j.MDC;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
@@ -17,12 +15,13 @@ import org.springframework.stereotype.Component;
 @Component
 public class RedmineAuthenticationProvider implements AuthenticationProvider {
 
-  private static final Logger log = LoggerFactory.getLogger(RedmineAuthenticationProvider.class);
-
   private final UserRepository userRepository;
+  private final AuthenticationService authenticationService;
 
-  public RedmineAuthenticationProvider(UserRepository userRepository) {
+  public RedmineAuthenticationProvider(
+      UserRepository userRepository, AuthenticationService authenticationService) {
     this.userRepository = userRepository;
+    this.authenticationService = authenticationService;
   }
 
   @Override
@@ -30,28 +29,26 @@ public class RedmineAuthenticationProvider implements AuthenticationProvider {
     String login = authentication.getName();
     String password = authentication.getCredentials().toString();
 
-    User user =
-        userRepository
-            .findByLogin(login)
-            .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
+    User user = userRepository.findByLogin(login).orElse(null);
 
-    if (!user.isActive()) {
-      throw new BadCredentialsException("User account is not active");
+    AuthenticationResult result =
+        authenticationService.authenticateWithPassword(user, password, null, null);
+
+    if (result.isFailure()) {
+      String errorMessage = result.getErrorMessage();
+      if (errorMessage != null && errorMessage.contains("locked")) {
+        throw new LockedException(errorMessage);
+      }
+      throw new BadCredentialsException(
+          errorMessage != null ? errorMessage : "Invalid credentials");
     }
 
-    if (!user.checkPassword(password)) {
-      log.warn("Authentication failed for user: {}", login);
-      throw new BadCredentialsException("Invalid credentials");
-    }
-
-    MDC.put("userId", String.valueOf(user.getId()));
-    log.debug("Authenticated user {} via HTTP Basic", login);
-
+    User authenticatedUser = result.getUser();
     return new UsernamePasswordAuthenticationToken(
-        user,
+        authenticatedUser,
         null,
         Collections.singletonList(
-            new SimpleGrantedAuthority(user.isAdmin() ? "ROLE_ADMIN" : "ROLE_USER")));
+            new SimpleGrantedAuthority(authenticatedUser.isAdmin() ? "ROLE_ADMIN" : "ROLE_USER")));
   }
 
   @Override
