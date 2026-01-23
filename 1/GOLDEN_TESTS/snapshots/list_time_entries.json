@@ -1,0 +1,123 @@
+{
+  "description": "Expected responses for GET /time_entries.json endpoint",
+  "snapshots": [
+    {
+      "test_name": "list_time_entries_returns_paginated_results",
+      "request": {
+        "method": "GET",
+        "path": "/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "body": {
+          "time_entries": [
+            {
+              "id": "<ID>",
+              "project": {
+                "id": "<ID>",
+                "name": "eCookbook"
+              },
+              "issue": {
+                "id": "<ID>"
+              },
+              "user": {
+                "id": "<ID>",
+                "name": "John Smith"
+              },
+              "activity": {
+                "id": "<ID>",
+                "name": "Design"
+              },
+              "hours": 4.25,
+              "comments": "My hours",
+              "spent_on": "2007-03-23",
+              "created_on": "<TIMESTAMP>",
+              "updated_on": "<TIMESTAMP>",
+              "custom_fields": []
+            }
+          ],
+          "total_count": 4,
+          "offset": 0,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "test_name": "list_time_entries_with_limit",
+      "request": {
+        "method": "GET",
+        "path": "/time_entries.json?limit=2",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "body": {
+          "time_entries": ["<ARRAY_OF_2_ENTRIES>"],
+          "total_count": 4,
+          "offset": 0,
+          "limit": 2
+        }
+      }
+    },
+    {
+      "test_name": "list_time_entries_with_offset",
+      "request": {
+        "method": "GET",
+        "path": "/time_entries.json?offset=2&limit=2",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "body": {
+          "time_entries": ["<ARRAY_OF_REMAINING_ENTRIES>"],
+          "total_count": 4,
+          "offset": 2,
+          "limit": 2
+        }
+      }
+    },
+    {
+      "test_name": "list_time_entries_filtered_by_project",
+      "request": {
+        "method": "GET",
+        "path": "/projects/ecookbook/time_entries.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "body": {
+          "time_entries": ["<ARRAY_OF_PROJECT_ENTRIES>"],
+          "total_count": 3,
+          "offset": 0,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "test_name": "list_time_entries_unauthorized",
+      "request": {
+        "method": "GET",
+        "path": "/time_entries.json",
+        "headers": {}
+      },
+      "response": {
+        "status": 401,
+        "content_type": "application/json",
+        "body": null
+      }
+    }
+  ]
+}

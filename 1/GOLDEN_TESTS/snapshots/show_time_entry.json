@@ -1,0 +1,139 @@
+{
+  "description": "Expected responses for GET /time_entries/:id.json endpoint",
+  "snapshots": [
+    {
+      "test_name": "show_time_entry_returns_entry_details",
+      "request": {
+        "method": "GET",
+        "path": "/time_entries/4.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "body": {
+          "time_entry": {
+            "id": "<ID>",
+            "project": {
+              "id": "<ID>",
+              "name": "eCookbook Subproject 1"
+            },
+            "issue": null,
+            "user": {
+              "id": "<ID>",
+              "name": "Redmine Admin"
+            },
+            "activity": {
+              "id": "<ID>",
+              "name": "Development"
+            },
+            "hours": 7.65,
+            "comments": "Time spent on a subproject",
+            "spent_on": "2007-04-22",
+            "created_on": "<TIMESTAMP>",
+            "updated_on": "<TIMESTAMP>",
+            "custom_fields": []
+          }
+        }
+      }
+    },
+    {
+      "test_name": "show_time_entry_with_issue",
+      "request": {
+        "method": "GET",
+        "path": "/time_entries/1.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>"
+        }
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "body": {
+          "time_entry": {
+            "id": "<ID>",
+            "project": {
+              "id": "<ID>",
+              "name": "eCookbook"
+            },
+            "issue": {
+              "id": "<ID>"
+            },
+            "user": {
+              "id": "<ID>",
+              "name": "John Smith"
+            },
+            "activity": {
+              "id": "<ID>",
+              "name": "Design"
+            },
+            "hours": 4.25,
+            "comments": "My hours",
+            "spent_on": "2007-03-23",
+            "created_on": "<TIMESTAMP>",
+            "updated_on": "<TIMESTAMP>",
+            "custom_fields": []
+          }
+        }
+      }
+    },
+    {
+      "test_name": "show_time_entry_not_found",
+      "request": {
+        "method": "GET",
+        "path": "/time_entries/999.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>"
+        }
+      },
+      "response": {
+        "status": 404,
+        "content_type": "application/json",
+        "body": null
+      }
+    },
+    {
+      "test_name": "show_time_entry_on_closed_project",
+      "request": {
+        "method": "GET",
+        "path": "/time_entries/2.json",
+        "headers": {
+          "X-Redmine-API-Key": "<API_KEY>"
+        },
+        "precondition": "Project is closed"
+      },
+      "response": {
+        "status": 200,
+        "content_type": "application/json",
+        "body": {
+          "time_entry": {
+            "id": "<ID>",
+            "project": {
+              "id": "<ID>",
+              "name": "eCookbook"
+            },
+            "issue": {
+              "id": "<ID>"
+            },
+            "user": {
+              "id": "<ID>",
+              "name": "Redmine Admin"
+            },
+            "activity": {
+              "id": "<ID>",
+              "name": "Design"
+            },
+            "hours": 150.0,
+            "comments": "",
+            "spent_on": "2007-03-12",
+            "created_on": "<TIMESTAMP>",
+            "updated_on": "<TIMESTAMP>",
+            "custom_fields": []
+          }
+        }
+      }
+    }
+  ]
+}

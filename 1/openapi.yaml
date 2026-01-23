@@ -1,0 +1,667 @@
+openapi: 3.0.3
+info:
+  title: Redmine Time Tracking API
+  description: |
+    API specification for the Time Tracking bounded context of Redmine.
+    This specification documents the current Rails behavior for migration to Spring Boot.
+  version: 1.0.0
+  contact:
+    name: Redmine Migration Team
+
+servers:
+  - url: /
+    description: Relative to Redmine base URL
+
+security:
+  - apiKeyHeader: []
+  - apiKeyQuery: []
+  - basicAuth: []
+
+tags:
+  - name: Time Entries
+    description: Time entry CRUD operations
+
+paths:
+  /time_entries.json:
+    get:
+      tags:
+        - Time Entries
+      summary: List time entries
+      description: Returns a paginated list of time entries visible to the authenticated user.
+      operationId: listTimeEntries
+      parameters:
+        - $ref: '#/components/parameters/projectIdFilter'
+        - $ref: '#/components/parameters/userIdFilter'
+        - $ref: '#/components/parameters/activityIdFilter'
+        - $ref: '#/components/parameters/issueIdFilter'
+        - $ref: '#/components/parameters/spentOnFilter'
+        - $ref: '#/components/parameters/fromFilter'
+        - $ref: '#/components/parameters/toFilter'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntryListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+    post:
+      tags:
+        - Time Entries
+      summary: Create a time entry
+      description: Creates a new time entry. Requires log_time permission on the project.
+      operationId: createTimeEntry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryCreateRequest'
+      responses:
+        '201':
+          description: Time entry created
+          headers:
+            Location:
+              description: URL of the created time entry
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /time_entries/{id}.json:
+    get:
+      tags:
+        - Time Entries
+      summary: Get a time entry
+      description: Returns a single time entry by ID.
+      operationId: getTimeEntry
+      parameters:
+        - $ref: '#/components/parameters/timeEntryId'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    put:
+      tags:
+        - Time Entries
+      summary: Update a time entry
+      description: Updates an existing time entry. Requires edit_time_entries or edit_own_time_entries permission.
+      operationId: updateTimeEntry
+      parameters:
+        - $ref: '#/components/parameters/timeEntryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryUpdateRequest'
+      responses:
+        '204':
+          description: Time entry updated (empty body)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+    delete:
+      tags:
+        - Time Entries
+      summary: Delete a time entry
+      description: Deletes a time entry. Requires edit_time_entries or edit_own_time_entries permission.
+      operationId: deleteTimeEntry
+      parameters:
+        - $ref: '#/components/parameters/timeEntryId'
+      responses:
+        '204':
+          description: Time entry deleted (empty body)
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /projects/{project_id}/time_entries.json:
+    get:
+      tags:
+        - Time Entries
+      summary: List time entries for a project
+      description: Returns time entries scoped to a specific project.
+      operationId: listProjectTimeEntries
+      parameters:
+        - $ref: '#/components/parameters/projectId'
+        - $ref: '#/components/parameters/userIdFilter'
+        - $ref: '#/components/parameters/activityIdFilter'
+        - $ref: '#/components/parameters/issueIdFilter'
+        - $ref: '#/components/parameters/spentOnFilter'
+        - $ref: '#/components/parameters/fromFilter'
+        - $ref: '#/components/parameters/toFilter'
+        - $ref: '#/components/parameters/limit'
+        - $ref: '#/components/parameters/offset'
+      responses:
+        '200':
+          description: Successful response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntryListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+    post:
+      tags:
+        - Time Entries
+      summary: Create a time entry for a project
+      description: Creates a new time entry scoped to a project.
+      operationId: createProjectTimeEntry
+      parameters:
+        - $ref: '#/components/parameters/projectId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryCreateRequest'
+      responses:
+        '201':
+          description: Time entry created
+          headers:
+            Location:
+              description: URL of the created time entry
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /issues/{issue_id}/time_entries.json:
+    post:
+      tags:
+        - Time Entries
+      summary: Create a time entry for an issue
+      description: Creates a new time entry linked to a specific issue.
+      operationId: createIssueTimeEntry
+      parameters:
+        - name: issue_id
+          in: path
+          required: true
+          description: Issue ID
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TimeEntryCreateRequest'
+      responses:
+        '201':
+          description: Time entry created
+          headers:
+            Location:
+              description: URL of the created time entry
+              schema:
+                type: string
+                format: uri
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TimeEntryResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+components:
+  securitySchemes:
+    apiKeyHeader:
+      type: apiKey
+      in: header
+      name: X-Redmine-API-Key
+      description: API key passed in header
+
+    apiKeyQuery:
+      type: apiKey
+      in: query
+      name: key
+      description: API key passed as query parameter
+
+    basicAuth:
+      type: http
+      scheme: basic
+      description: HTTP Basic authentication with username and password
+
+  parameters:
+    timeEntryId:
+      name: id
+      in: path
+      required: true
+      description: Time entry ID
+      schema:
+        type: integer
+
+    projectId:
+      name: project_id
+      in: path
+      required: true
+      description: Project ID or identifier
+      schema:
+        oneOf:
+          - type: integer
+          - type: string
+
+    projectIdFilter:
+      name: project_id
+      in: query
+      description: Filter by project ID
+      schema:
+        type: integer
+
+    userIdFilter:
+      name: user_id
+      in: query
+      description: Filter by user ID
+      schema:
+        type: integer
+
+    activityIdFilter:
+      name: activity_id
+      in: query
+      description: Filter by activity ID
+      schema:
+        type: integer
+
+    issueIdFilter:
+      name: issue_id
+      in: query
+      description: Filter by issue ID
+      schema:
+        type: integer
+
+    spentOnFilter:
+      name: spent_on
+      in: query
+      description: Filter by spent date
+      schema:
+        type: string
+        format: date
+
+    fromFilter:
+      name: from
+      in: query
+      description: Start date filter
+      schema:
+        type: string
+        format: date
+
+    toFilter:
+      name: to
+      in: query
+      description: End date filter
+      schema:
+        type: string
+        format: date
+
+    limit:
+      name: limit
+      in: query
+      description: Maximum number of items to return (default 25, max 100)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 25
+
+    offset:
+      name: offset
+      in: query
+      description: Number of items to skip
+      schema:
+        type: integer
+        minimum: 0
+        default: 0
+
+  schemas:
+    TimeEntry:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Unique identifier
+          example: 123
+        project:
+          $ref: '#/components/schemas/ProjectReference'
+        issue:
+          $ref: '#/components/schemas/IssueReference'
+        user:
+          $ref: '#/components/schemas/UserReference'
+        activity:
+          $ref: '#/components/schemas/ActivityReference'
+        hours:
+          type: number
+          format: float
+          description: Hours logged (rounded to 2 decimal places)
+          example: 2.5
+        comments:
+          type: string
+          maxLength: 1024
+          nullable: true
+          description: Comments about the work done
+          example: "Worked on feature implementation"
+        spent_on:
+          type: string
+          format: date
+          description: Date the time was spent
+          example: "2024-01-15"
+        created_on:
+          type: string
+          format: date-time
+          description: Creation timestamp
+          example: "2024-01-15T10:30:00Z"
+        updated_on:
+          type: string
+          format: date-time
+          description: Last update timestamp
+          example: "2024-01-15T10:30:00Z"
+        custom_fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/CustomFieldValue'
+      required:
+        - id
+        - hours
+        - spent_on
+        - created_on
+        - updated_on
+
+    ProjectReference:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: "My Project"
+      required:
+        - id
+        - name
+
+    IssueReference:
+      type: object
+      nullable: true
+      properties:
+        id:
+          type: integer
+          example: 456
+      required:
+        - id
+
+    UserReference:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 2
+        name:
+          type: string
+          example: "John Smith"
+      required:
+        - id
+        - name
+
+    ActivityReference:
+      type: object
+      properties:
+        id:
+          type: integer
+          example: 9
+        name:
+          type: string
+          example: "Development"
+      required:
+        - id
+        - name
+
+    CustomFieldValue:
+      type: object
+      properties:
+        id:
+          type: integer
+          description: Custom field ID
+        name:
+          type: string
+          description: Custom field name
+        value:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+          description: Custom field value (string or array for multi-value fields)
+
+    TimeEntryResponse:
+      type: object
+      properties:
+        time_entry:
+          $ref: '#/components/schemas/TimeEntry'
+      required:
+        - time_entry
+
+    TimeEntryListResponse:
+      type: object
+      properties:
+        time_entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimeEntry'
+        total_count:
+          type: integer
+          description: Total number of time entries matching the query
+          example: 100
+        offset:
+          type: integer
+          description: Current offset
+          example: 0
+        limit:
+          type: integer
+          description: Current limit
+          example: 25
+      required:
+        - time_entries
+        - total_count
+        - offset
+        - limit
+
+    TimeEntryCreateRequest:
+      type: object
+      properties:
+        time_entry:
+          type: object
+          properties:
+            project_id:
+              type: integer
+              description: Project ID (required if issue_id not provided)
+              example: 1
+            issue_id:
+              type: integer
+              nullable: true
+              description: Issue ID (optional, but may be required by settings)
+              example: 456
+            spent_on:
+              type: string
+              format: date
+              description: Date the time was spent
+              example: "2024-01-15"
+            hours:
+              type: number
+              format: float
+              description: Hours to log
+              example: 2.5
+            activity_id:
+              type: integer
+              description: Activity ID
+              example: 9
+            comments:
+              type: string
+              maxLength: 1024
+              description: Comments about the work
+              example: "Worked on feature"
+            user_id:
+              type: integer
+              description: User ID (requires log_time_for_other_users permission)
+              example: 2
+            custom_field_values:
+              type: object
+              additionalProperties:
+                type: string
+              description: Custom field values keyed by field ID
+              example:
+                "10": "value"
+            custom_fields:
+              type: array
+              items:
+                type: object
+                properties:
+                  id:
+                    type: string
+                  value:
+                    type: string
+              description: Alternative format for custom fields
+          required:
+            - hours
+            - activity_id
+            - spent_on
+      required:
+        - time_entry
+
+    TimeEntryUpdateRequest:
+      type: object
+      properties:
+        time_entry:
+          type: object
+          properties:
+            project_id:
+              type: integer
+              description: New project ID
+            issue_id:
+              type: integer
+              nullable: true
+              description: New issue ID
+            spent_on:
+              type: string
+              format: date
+              description: New spent date
+            hours:
+              type: number
+              format: float
+              description: New hours
+            activity_id:
+              type: integer
+              description: New activity ID
+            comments:
+              type: string
+              maxLength: 1024
+              description: New comments
+            user_id:
+              type: integer
+              description: New user ID (requires permission)
+            custom_field_values:
+              type: object
+              additionalProperties:
+                type: string
+              description: Custom field values to update
+      required:
+        - time_entry
+
+    ErrorResponse:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            type: string
+          description: List of error messages
+          example:
+            - "Hours cannot be blank"
+            - "Activity is invalid"
+      required:
+        - errors
+
+  responses:
+    Unauthorized:
+      description: Authentication required
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    Forbidden:
+      description: Permission denied
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    ValidationError:
+      description: Validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
