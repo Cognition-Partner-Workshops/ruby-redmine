@@ -28,6 +28,7 @@ public class AuthorizationService {
   public static final String PERMISSION_EDIT_TIME_ENTRIES = "edit_time_entries";
   public static final String PERMISSION_EDIT_OWN_TIME_ENTRIES = "edit_own_time_entries";
   public static final String PERMISSION_LOG_TIME_FOR_OTHER_USERS = "log_time_for_other_users";
+  public static final String PERMISSION_VIEW_PROJECT = "view_project";
 
   private static final int BUILTIN_NON_MEMBER = 1;
   private static final int BUILTIN_ANONYMOUS = 2;
@@ -292,6 +293,35 @@ public class AuthorizationService {
     }
 
     return memberRepository.findByUserIdAndProjectId(user.getId(), project.getId()).isPresent();
+  }
+
+  public boolean canViewProject(User user, Project project) {
+    if (project == null) {
+      return false;
+    }
+
+    if (project.isPublic()) {
+      return true;
+    }
+
+    if (user == null) {
+      return false;
+    }
+
+    if (user.isAdmin()) {
+      return true;
+    }
+
+    return isMemberOfProject(user, project);
+  }
+
+  public List<Long> getUserMemberProjectIds(User user) {
+    if (user == null) {
+      return Collections.emptyList();
+    }
+
+    List<Member> memberships = memberRepository.findByUserId(user.getId());
+    return memberships.stream().map(Member::getProjectId).collect(Collectors.toList());
   }
 
   public boolean hasPermissionByProjectId(User user, Long projectId, String permission) {
