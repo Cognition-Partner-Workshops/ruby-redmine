@@ -1,5 +1,6 @@
 package com.redmine.service;
 
+import com.redmine.event.TimeEntryEvent;
 import com.redmine.exception.ForbiddenException;
 import com.redmine.exception.ResourceNotFoundException;
 import com.redmine.exception.ValidationException;
@@ -15,9 +16,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -33,6 +36,7 @@ public class TimeEntryService {
   private final TimeEntryRepository timeEntryRepository;
   private final ProjectRepository projectRepository;
   private final AuthorizationService authorizationService;
+  private final ApplicationEventPublisher eventPublisher;
 
   @Value("${redmine.api.default-limit:25}")
   private int defaultLimit;
@@ -43,10 +47,12 @@ public class TimeEntryService {
   public TimeEntryService(
       TimeEntryRepository timeEntryRepository,
       ProjectRepository projectRepository,
-      AuthorizationService authorizationService) {
+      AuthorizationService authorizationService,
+      ApplicationEventPublisher eventPublisher) {
     this.timeEntryRepository = timeEntryRepository;
     this.projectRepository = projectRepository;
     this.authorizationService = authorizationService;
+    this.eventPublisher = eventPublisher;
   }
 
   @Transactional(readOnly = true)
@@ -119,6 +125,8 @@ public class TimeEntryService {
         user.getId(),
         saved.getProjectId());
 
+    publishTimeEntryEvent(saved, TimeEntryEvent.EventType.CREATED);
+
     return saved;
   }
 
@@ -157,6 +165,8 @@ public class TimeEntryService {
     TimeEntry saved = timeEntryRepository.save(entry);
     log.info("Updated time entry {} by user {}", saved.getId(), user.getId());
 
+    publishTimeEntryEvent(saved, TimeEntryEvent.EventType.UPDATED);
+
     return saved;
   }
 
@@ -171,8 +181,13 @@ public class TimeEntryService {
       throw new ForbiddenException("No permission to delete this time entry");
     }
 
+    TimeEntryDto deletedDto = toDto(entry);
+    Long projectId = entry.getProjectId();
+
     timeEntryRepository.delete(entry);
     log.info("Deleted time entry {} by user {}", id, user.getId());
+
+    publishTimeEntryEvent(deletedDto, projectId, TimeEntryEvent.EventType.DELETED);
   }
 
   private void validateRequest(TimeEntryRequest request, User user, Long excludeId) {
@@ -269,5 +284,22 @@ public class TimeEntryService {
     }
 
     return dto;
+  }
+
+  private void publishTimeEntryEvent(TimeEntry entry, TimeEntryEvent.EventType eventType) {
+    TimeEntryDto dto = toDto(entry);
+    publishTimeEntryEvent(dto, entry.getProjectId(), eventType);
+  }
+
+  private void publishTimeEntryEvent(
+      TimeEntryDto dto, Long projectId, TimeEntryEvent.EventType eventType) {
+    String correlationId = UUID.randomUUID().toString();
+    TimeEntryEvent event = new TimeEntryEvent(eventType, dto, projectId, correlationId);
+    log.debug(
+        "Publishing {} event for time entry {} [correlationId={}]",
+        eventType.getEventName(),
+        dto.getId(),
+        correlationId);
+    eventPublisher.publishEvent(event);
   }
 }
